@@ -62,9 +62,11 @@
             };
 
             const [left, right] = speeds[`${differential_steeringDrive},${differential_steeringSteering}`];
+            const invertLeft = getInversion("left_invert");
+            const invertRight = getInversion("right_invert");
             const [leftChannel, rightChannel] = differential_steeringChannels();
-            sendMotorCmd(left, leftChannel);
-            sendMotorCmd(right, rightChannel);
+            sendMotorCmd(left * invertLeft, leftChannel);
+            sendMotorCmd(right * invertRight, rightChannel);
         }
 
         async function run_motor(direction, motor) {
@@ -239,6 +241,9 @@
                 Left motor:
                 <div class="group">
                     <div class="set">
+                        <label for="left_invert"><input id="left_invert" name="left_invert" type="checkbox">Invert</label>
+                    </div>
+                    <div class="set">
                         Channel:
                         <label for="left_channel_a"><input type="radio" name="left_channel" id="left_channel_a" value="a" />A</label>
                         <label for="left_channel_b"><input type="radio" name="left_channel" id="left_channel_b" value="b" />B</label>
@@ -247,6 +252,9 @@
                 </div>
                 Right motor:
                 <div class="group">
+                    <div class="set">
+                        <label for="right_invert"><input id="right_invert" name="right_invert" type="checkbox">Invert</label>
+                    </div>
                     <div class="set">
                         Channel:
                         <label for="right_channel_a"><input type="radio" name="right_channel" id="right_channel_a" value="a" checked />A</label>

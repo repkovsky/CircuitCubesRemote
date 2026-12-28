@@ -1,4 +1,4 @@
-const checkboxes =    ["steer_invert",  "drive_invert"];
+const checkboxes =    ["steer_invert",  "drive_invert", "left_invert", "right_invert"];
 const values =        ["steer_speed",   "drive_speed"];
 const radiobuttons =  ["steer_channel", "drive_channel", "left_channel", "right_channel"];
 const COOKIE_EXT_DAYS = 364;
