@@ -136,7 +136,7 @@ function nusSendString(s, log=true) {
             let val = s[i].charCodeAt(0);
             val_arr[i] = val;
         }
-        sendNextChunk(val_arr);
+        return sendNextChunk(val_arr);
     } else {
         terminal_writeln('Not connected to a device yet.');
     }
@@ -144,11 +144,11 @@ function nusSendString(s, log=true) {
 
 function sendNextChunk(a) {
     let chunk = a.slice(0, MTU);
-    rxCharacteristic.writeValue(chunk)
+    return rxCharacteristic.writeValue(chunk)
         .then(function() {
             if (a.length > MTU) {
                 bleBusy = true;
-                sendNextChunk(a.slice(MTU));
+                return sendNextChunk(a.slice(MTU));
             } else {
                 bleBusy = false;
             }

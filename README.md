@@ -4,7 +4,9 @@ CircuitCubesRemote is [browser application](https://repkovsky.github.io/CircuitC
 
 ## Configuration
 
-For steer and drive motors you can configure separately:
+The drive configuration defaults to **Steering + drive motors** and is saved in a cookie.
+
+For the steering and drive motors you can configure separately:
 * speed (0-255)
     * for steering motor high speed makes it hard to control position precisely
     * lowering speed reduces torque
@@ -13,6 +15,8 @@ For steer and drive motors you can configure separately:
 * choice of channels (A, B, C) for driving motor and steering motor
 
 With _Return to center steering_ enabled, after one of steering buttons is pressed and then released, the steering motor rotates with the same speed in the opposite direction for the configured time interval. If button press time is shorter than configured time, then return time will be similar to the press time. Due to inaccuracies in timing in JavaScript, Bluetooth transmission and in Bluetooth Battery Cube, actual times may differ by approx. ~20ms. Resulting inaccuracy of motor rotation angle increases with rotation speed.
+
+For **Differential drive**, configure the left and right motors on separate channels. The user-facing control interface presents the same up, down, left, and right controls as conventional steering. This drive configuration translates those commands into the appropriate differential steering commands so that a user can steer intuitively without having to manually control left and right motors. For example, the up and down controls move both motors forwards and backwards, repsectively. The left and right controls move the motors in opposite directions to rotate the vehicle in the specified direction. Left and right commands can be combined with up and down to make steering adjustments while driving.
 
 ## Protocol
 
