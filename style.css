@@ -128,7 +128,7 @@ input {
 input:disabled {
     color: black;
 }
-#steer_speed, #drive_speed, #interval {
+#steer_speed, #drive_speed, #interval, #drive_factor, #rotate_factor, #turn_factor {
     width: 20px;
     border: none;
     text-align: right;

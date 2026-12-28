@@ -1,5 +1,5 @@
 const checkboxes =    ["steer_invert",  "drive_invert", "left_invert", "right_invert"];
-const values =        ["steer_speed",   "drive_speed"];
+const values =        ["steer_speed",   "drive_speed", "drive_factor", "rotate_factor", "turn_factor"];
 const radiobuttons =  ["steer_channel", "drive_channel", "left_channel", "right_channel"];
 const COOKIE_EXT_DAYS = 364;
 const COOKIE_PREFIX = "circuit_cube_";
@@ -155,7 +155,12 @@ function onLoad(){
         let value = getCookie(COOKIE_PREFIX + id);
         const input = document.getElementById(id);
         if (value != "") {
-            input.value = Number(value)
+            const number = Number(value);
+            if (id.endsWith("_factor") && (!Number.isInteger(number) || number < 0 || number > 255)) {
+                terminal_writeln("Invalid saved value for " + id + ": " + value);
+            } else {
+                input.value = number;
+            }
         }
         input.onchange = onSetup;
     });

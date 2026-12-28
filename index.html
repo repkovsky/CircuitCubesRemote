@@ -41,11 +41,10 @@
             }
         }
 
-        var driveFactor = 255
-        var rotateFactor = 200
-        var turnFactor = 128
-
         function updateDifferential() {
+            const driveFactor = getValue("drive_factor");
+            const rotateFactor = getValue("rotate_factor");
+            const turnFactor = getValue("turn_factor");
             // key: "driveDirection, steeringDirection".
             // up and right are positive. down and left are negative
             // value: [leftMotor, rightMotor]
@@ -118,8 +117,8 @@
         }
 
         function sendMotorCmd(speed, channel){
-            let cmd = (speed >= 0) ? "+" : ""
-            cmd += String(speed).padStart(3, '0') + channel;
+            let cmd = (speed >= 0) ? "+" : "-";
+            cmd += String(Math.abs(speed)).padStart(3, '0') + channel;
             motorCommandQueue = motorCommandQueue.then(async () => {
                 while (bleBusy == true) {
                     await delay(1);
@@ -260,6 +259,25 @@
                         <label for="right_channel_a"><input type="radio" name="right_channel" id="right_channel_a" value="a" checked />A</label>
                         <label for="right_channel_b"><input type="radio" name="right_channel" id="right_channel_b" value="b" />B</label>
                         <label for="right_channel_c"><input type="radio" name="right_channel" id="right_channel_c" value="c" />C</label>
+                    </div>
+                </div>
+                Speeds:
+                <div class="group">
+                    <div class="set">
+                        <label for="drive_factor">Drive:</label> <input type="text" id="drive_factor" value="255" disabled>
+                        <button onclick="inc('drive_factor')" id="inc" aria-label="Increase drive speed">+</button><button onclick="dec('drive_factor')" id="dec" aria-label="Decrease drive speed">-</button>
+                    </div>
+                </div>
+                <div class="group">
+                    <div class="set">
+                        <label for="rotate_factor">Rotate:</label> <input type="text" id="rotate_factor" value="200" disabled>
+                        <button onclick="inc('rotate_factor')" id="inc" aria-label="Increase rotate speed">+</button><button onclick="dec('rotate_factor')" id="dec" aria-label="Decrease rotate speed">-</button>
+                    </div>
+                </div>
+                <div class="group">
+                    <div class="set">
+                        <label for="turn_factor">Turn:</label> <input type="text" id="turn_factor" value="125" disabled>
+                        <button onclick="inc('turn_factor')" id="inc" aria-label="Increase turn speed">+</button><button onclick="dec('turn_factor')" id="dec" aria-label="Decrease turn speed">-</button>
                     </div>
                 </div>
                 <button class="set" onclick="toggleTerminal()">Console</button>
