@@ -15,6 +15,61 @@
         var pressTime = 0;
         var lastDirection = 0;
         var touchScreen = false;
+        var steeringGeneration = 0;
+        var differential_steeringSteering = 0;
+        var differential_steeringDrive = 0;
+        var motorCommandQueue = Promise.resolve();
+
+        function stopDifferential(channels) {
+            differential_steeringSteering = 0;
+            differential_steeringDrive = 0;
+            channels.forEach(channel => sendMotorCmd(0, channel));
+        }
+
+        function differential_steeringChannels() {
+            return [getChannel("left_channel"), getChannel("right_channel")];
+        }
+
+        function changeControlMode(previousMode) {
+            steeringGeneration++;
+            lastDirection = 0;
+            if (previousMode === "differential_steering") {
+                stopDifferential(differential_steeringChannels());
+            } else {
+                sendMotorCmd(0, getChannel("steer_channel"));
+                sendMotorCmd(0, getChannel("drive_channel"));
+            }
+        }
+
+        function updateDifferential() {
+            // Different values are used for rotation, turning, and driving to allow for more
+            // gradual or more extreme turns and rotations. Some users may desire a slower rotation
+            // for easier control.
+            const driveFactor = getValue("drive_factor");
+            const rotateFactor = getValue("rotate_factor");
+            const turnFactor = getValue("turn_factor");
+            // key: "driveDirection, steeringDirection".
+            // Up and right are positive. Down and left are negative.
+            // value: [leftMotor, rightMotor]
+            const motorSpeeds = {
+                "1,0": [driveFactor, driveFactor],      // up: drive forward
+                "1,1": [driveFactor, turnFactor],       // up, right: turn right, forward
+                "0,1": [rotateFactor, -rotateFactor],   // right: rotate right
+                "-1,1": [-turnFactor, -driveFactor],    // down, right: turn right, backward
+                "-1,0": [-driveFactor, -driveFactor],   // down: drive backward
+                "-1,-1": [-driveFactor, -turnFactor],   // down, left: turn left, backward
+                "0,-1": [-rotateFactor, rotateFactor],  // left: rotate left
+                "1,-1": [turnFactor, driveFactor],      // up, left: turn left, forward
+                "0,0": [0, 0]                           // zero
+            };
+
+            const [leftSpeed, rightSpeed] = motorSpeeds[`${differential_steeringDrive},${differential_steeringSteering}`];
+            const invertLeft = getInversion("left_invert");
+            const invertRight = getInversion("right_invert");
+            const [leftChannel, rightChannel] = differential_steeringChannels();
+            sendMotorCmd(leftSpeed * invertLeft, leftChannel);
+            sendMotorCmd(rightSpeed * invertRight, rightChannel);
+        }
 
         async function run_motor(direction, motor) {
             const speed = getValue(motor + "_speed");
@@ -25,6 +80,12 @@
 
         async function steer(direction, touch=true) {
             if (alreadyTouched(touch)) return;
+            if (document.getElementById("steering_config").value === "differential_steering") {
+                differential_steeringSteering = direction;
+                updateDifferential();
+                return;
+            }
+            const generation = ++steeringGeneration;
             if (direction == 0) {
                 const centering = document.getElementById("centering").checked;
                 const elapsed = performance.now() - pressTime;
@@ -33,6 +94,7 @@
                     const interval = getValue("interval");
                     run_motor(-lastDirection, "steer");
                     await delay(Math.min(interval, elapsed));
+                    if (generation !== steeringGeneration) return;
                     run_motor(0, "steer");
                     //avoid calling return to center more than once per steering key press (due to accidental press&release of left stop button)
                     lastDirection = 0;
@@ -49,16 +111,27 @@
 
         function drive(direction, touch=true) {
             if (alreadyTouched(touch)) return;
+            if (document.getElementById("steering_config").value === "differential_steering") {
+                differential_steeringDrive = direction;
+                updateDifferential();
+                return;
+            }
             run_motor(direction, "drive");
         }
 
-        async function sendMotorCmd(speed, channel){
-            let cmd = (speed >= 0) ? "+" : ""
-            cmd += String(speed).padStart(3, '0') + channel;
-            while (bleBusy == true) {
-                await delay(1);
-            }
-            nusSendString(cmd, true);
+        function sendMotorCmd(speed, channel){
+            let cmd = (speed >= 0) ? "+" : "-";
+            cmd += String(Math.abs(speed)).padStart(3, '0') + channel;
+            motorCommandQueue = motorCommandQueue.then(async () => {
+                while (bleBusy == true) {
+                    await delay(1);
+                }
+                await nusSendString(cmd, true);
+            }).catch(error => {
+                terminal_writeln("Motor command failed: " + error);
+                console.error("Motor command failed:", error);
+            });
+            return motorCommandQueue;
         }
 
         function getValue(id){
@@ -91,18 +164,18 @@
         <div class="controls">
             <div class="control-btns">
                 <div>
-                    <button id="left" ontouchstart="steer(1)" ontouchend="steer(0)" onmousedown="steer(1, false)" onmouseup="steer(0, false)">&uarr;</button>
+                    <button id="left" ontouchstart="steer(1)" ontouchend="steer(0)" ontouchcancel="steer(0)" onmousedown="steer(1, false)" onmouseup="steer(0, false)">&uarr;</button>
                 </div>
                 <div>
-                    <button id="right" ontouchstart="steer(-1)" ontouchend="steer(0)" onmousedown="steer(-1, false)" onmouseup="steer(0, false)">&darr;</button>
+                    <button id="right" ontouchstart="steer(-1)" ontouchend="steer(0)" ontouchcancel="steer(0)" onmousedown="steer(-1, false)" onmouseup="steer(0, false)">&darr;</button>
                 </div>
             </div>
             <div class="control-btns" style="flex-direction: column;">
                 <div>
-                    <button id="accelerate" ontouchstart="drive(1)" ontouchend="drive(0)" onmousedown="drive(1, false)" onmouseup="drive(0, false)">&uarr;</button>
+                    <button id="accelerate" ontouchstart="drive(1)" ontouchend="drive(0)" ontouchcancel="drive(0)" onmousedown="drive(1, false)" onmouseup="drive(0, false)">&uarr;</button>
                 </div>
                 <div>
-                    <button id="reverse" ontouchstart="drive(-1)" ontouchend="drive(0)" onmousedown="drive(-1, false)" onmouseup="drive(0, false)">&darr;</button>
+                    <button id="reverse" ontouchstart="drive(-1)" ontouchend="drive(0)" ontouchcancel="drive(0)" onmousedown="drive(-1, false)" onmouseup="drive(0, false)">&darr;</button>
                 </div>
             </div>
         </div>
@@ -112,8 +185,16 @@
             <div><button id="settingsButton" onclick="toggleSettings()">Settings</button></div>
         </div>
         <div id="settings">
+            <div class="set">
+                <label for="steering_config">Steering configuration:</label>
+                <select id="steering_config">
+                    <option value="conventional_steering">Conventional</option>
+                    <option value="differential_steering">Differential</option>
+                </select>
+            </div>
             Settings will be saved in cookies, when changed.
             <br>
+            <div id="conventional_steering_settings">
             Drive:
             <div class="group">
                 <div class="set">
@@ -121,7 +202,7 @@
                     <button onclick="inc('drive_speed')" id="inc">+</button><button onclick="dec('drive_speed')" id="dec">-</button>
                 </div>
                 <div class="set">
-                    <label for="drive_invert"><input id="drive_invert" name="drive_invert" type="checkbox">Revert</label>
+                    <label for="drive_invert"><input id="drive_invert" name="drive_invert" type="checkbox">Invert</label>
                 </div>
                 <div class="set">
                     Channel:
@@ -137,7 +218,7 @@
                     <button onclick="inc('steer_speed')" id="inc">+</button><button onclick="dec('steer_speed')" id="dec">-</button>
                 </div>
                 <div class="set">
-                    <label for="steer_invert"><input id="steer_invert" name="steer_invert" type="checkbox">Revert</label>
+                    <label for="steer_invert"><input id="steer_invert" name="steer_invert" type="checkbox">Invert</label>
                 </div>
                 <div class="set">
                     Channel:
@@ -157,10 +238,57 @@
                 </div> 
                 <button class="set" onclick="toggleTerminal()">Console</button>
             </div>
+            </div>
+            <div id="differential_steering_settings" hidden>
+                Left motor:
+                <div class="group">
+                    <div class="set">
+                        <label for="left_invert"><input id="left_invert" name="left_invert" type="checkbox">Invert</label>
+                    </div>
+                    <div class="set">
+                        Channel:
+                        <label for="left_channel_a"><input type="radio" name="left_channel" id="left_channel_a" value="a" />A</label>
+                        <label for="left_channel_b"><input type="radio" name="left_channel" id="left_channel_b" value="b" />B</label>
+                        <label for="left_channel_c"><input type="radio" name="left_channel" id="left_channel_c" value="c" checked />C</label>
+                    </div>
+                </div>
+                Right motor:
+                <div class="group">
+                    <div class="set">
+                        <label for="right_invert"><input id="right_invert" name="right_invert" type="checkbox">Invert</label>
+                    </div>
+                    <div class="set">
+                        Channel:
+                        <label for="right_channel_a"><input type="radio" name="right_channel" id="right_channel_a" value="a" checked />A</label>
+                        <label for="right_channel_b"><input type="radio" name="right_channel" id="right_channel_b" value="b" />B</label>
+                        <label for="right_channel_c"><input type="radio" name="right_channel" id="right_channel_c" value="c" />C</label>
+                    </div>
+                </div>
+                Speeds:
+                <div class="group">
+                    <div class="set">
+                        <label for="drive_factor">Drive:</label> <input type="text" id="drive_factor" value="255" disabled>
+                        <button onclick="inc('drive_factor')" id="inc" aria-label="Increase drive speed">+</button><button onclick="dec('drive_factor')" id="dec" aria-label="Decrease drive speed">-</button>
+                    </div>
+                </div>
+                <div class="group">
+                    <div class="set">
+                        <label for="rotate_factor">Rotate:</label> <input type="text" id="rotate_factor" value="200" disabled>
+                        <button onclick="inc('rotate_factor')" id="inc" aria-label="Increase rotate speed">+</button><button onclick="dec('rotate_factor')" id="dec" aria-label="Decrease rotate speed">-</button>
+                    </div>
+                </div>
+                <div class="group">
+                    <div class="set">
+                        <label for="turn_factor">Turn:</label> <input type="text" id="turn_factor" value="125" disabled>
+                        <button onclick="inc('turn_factor')" id="inc" aria-label="Increase turn speed">+</button><button onclick="dec('turn_factor')" id="dec" aria-label="Decrease turn speed">-</button>
+                    </div>
+                </div>
+                <button class="set" onclick="toggleTerminal()">Console</button>
+            </div>
             <textarea id="terminal" rows="10" cols="50" readonly></textarea>
         </div>
         <div class="about">
-            v0.2.3 | <a href="https://github.com/repkovsky/CircuitCubesRemote">About</a>
+            v0.3.0 | <a href="https://github.com/repkovsky/CircuitCubesRemote">About</a>
         </div>
     </div>
     <video loop id="sleep_lock" style="width:1px;">

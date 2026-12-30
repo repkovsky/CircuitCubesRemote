@@ -1,6 +1,6 @@
-const checkboxes =    ["steer_invert",  "drive_invert"];
-const values =        ["steer_speed",   "drive_speed"];
-const radiobuttons =  ["steer_channel", "drive_channel"];
+const checkboxes =    ["steer_invert",  "drive_invert", "left_invert", "right_invert"];
+const values =        ["steer_speed",   "drive_speed", "drive_factor", "rotate_factor", "turn_factor"];
+const radiobuttons =  ["steer_channel", "drive_channel", "left_channel", "right_channel"];
 const COOKIE_EXT_DAYS = 364;
 const COOKIE_PREFIX = "circuit_cube_";
 
@@ -59,6 +59,12 @@ function toggleSettings(){
     }
 }
 
+function updateControlMode(){
+    const mode = document.getElementById("steering_config").value;
+    document.getElementById("conventional_steering_settings").hidden = mode !== "conventional_steering";
+    document.getElementById("differential_steering_settings").hidden = mode !== "differential_steering";
+}
+
 function alreadyTouched(touch){
     if (touch) {
         touchScreen = true;
@@ -101,6 +107,7 @@ function getCookie(cname) {
 }
 
 function onSetup(){
+    setCookie(COOKIE_PREFIX + "steering_config", document.getElementById("steering_config").value);
     checkboxes.forEach(id => {
         setCookie(COOKIE_PREFIX + id, document.getElementById(id).checked);
     });
@@ -123,6 +130,19 @@ function checkBluetooth() {
 
 function onLoad(){
     checkBluetooth();
+    const controlMode = document.getElementById("steering_config");
+    const savedMode = getCookie(COOKIE_PREFIX + "steering_config");
+    if (savedMode === "conventional_steering" || savedMode === "differential_steering") {
+        controlMode.value = savedMode;
+    }
+    updateControlMode();
+    let previousMode = controlMode.value;
+    controlMode.onchange = () => {
+        changeControlMode(previousMode);
+        previousMode = controlMode.value;
+        updateControlMode();
+        onSetup();
+    };
     checkboxes.forEach(id => {
         let value = getCookie(COOKIE_PREFIX + id);
         const input = document.getElementById(id);
@@ -135,7 +155,12 @@ function onLoad(){
         let value = getCookie(COOKIE_PREFIX + id);
         const input = document.getElementById(id);
         if (value != "") {
-            input.value = Number(value)
+            const number = Number(value);
+            if (id.endsWith("_factor") && (!Number.isInteger(number) || number < 0 || number > 255)) {
+                terminal_writeln("Invalid saved value for " + id + ": " + value);
+            } else {
+                input.value = number;
+            }
         }
         input.onchange = onSetup;
     });
@@ -144,8 +169,17 @@ function onLoad(){
         if (value != "") {
             document.querySelector(`input[name="${name}"][value="${value}"]`).click();
         }
+    });
+    let previousDifferentialChannels = differential_steeringChannels();
+    radiobuttons.forEach(name => {
         document.getElementsByName(name).forEach(input => {
-            input.onchange = onSetup;
+            input.onchange = () => {
+                if (name === "left_channel" || name === "right_channel") {
+                    stopDifferential(previousDifferentialChannels);
+                    previousDifferentialChannels = differential_steeringChannels();
+                }
+                onSetup();
+            };
         });
     });
 }
