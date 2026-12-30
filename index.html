@@ -42,30 +42,33 @@
         }
 
         function updateDifferential() {
+            // Different values are used for rotation, turning, and driving to allow for more
+            // gradual or more extreme turns and rotations. Some users may desire a slower rotation
+            // for easier control.
             const driveFactor = getValue("drive_factor");
             const rotateFactor = getValue("rotate_factor");
             const turnFactor = getValue("turn_factor");
             // key: "driveDirection, steeringDirection".
-            // up and right are positive. down and left are negative
+            // Up and right are positive. Down and left are negative.
             // value: [leftMotor, rightMotor]
-            const speeds = {
-                "1,0": [driveFactor, driveFactor],      // up
-                "1,1": [driveFactor, turnFactor],       // up, right
-                "0,1": [rotateFactor, -rotateFactor],   // right
-                "-1,1": [-turnFactor, -driveFactor],    // down, right
-                "-1,0": [-driveFactor, -driveFactor],   // down
-                "-1,-1": [-driveFactor, -turnFactor],   // down, left
-                "0,-1": [-rotateFactor, rotateFactor],  // left
-                "1,-1": [turnFactor, driveFactor],      // up, left
+            const motorSpeeds = {
+                "1,0": [driveFactor, driveFactor],      // up: drive forward
+                "1,1": [driveFactor, turnFactor],       // up, right: turn right, forward
+                "0,1": [rotateFactor, -rotateFactor],   // right: rotate right
+                "-1,1": [-turnFactor, -driveFactor],    // down, right: turn right, backward
+                "-1,0": [-driveFactor, -driveFactor],   // down: drive backward
+                "-1,-1": [-driveFactor, -turnFactor],   // down, left: turn left, backward
+                "0,-1": [-rotateFactor, rotateFactor],  // left: rotate left
+                "1,-1": [turnFactor, driveFactor],      // up, left: turn left, forward
                 "0,0": [0, 0]                           // zero
             };
 
-            const [left, right] = speeds[`${differential_steeringDrive},${differential_steeringSteering}`];
+            const [leftSpeed, rightSpeed] = motorSpeeds[`${differential_steeringDrive},${differential_steeringSteering}`];
             const invertLeft = getInversion("left_invert");
             const invertRight = getInversion("right_invert");
             const [leftChannel, rightChannel] = differential_steeringChannels();
-            sendMotorCmd(left * invertLeft, leftChannel);
-            sendMotorCmd(right * invertRight, rightChannel);
+            sendMotorCmd(leftSpeed * invertLeft, leftChannel);
+            sendMotorCmd(rightSpeed * invertRight, rightChannel);
         }
 
         async function run_motor(direction, motor) {
